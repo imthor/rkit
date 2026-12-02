@@ -5,8 +5,13 @@ use std::path::PathBuf;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct RViewCmd {
-    pub command: String,
     pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub args: Vec<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -72,30 +77,65 @@ impl Config {
 
     pub fn expand_project_root(&self) -> RkitResult<PathBuf> {
         let expanded = if cfg!(windows) {
-            // On Windows, expand %USERPROFILE% environment variable
-            std::env::var("USERPROFILE")
-                .map_err(|_| RkitError::EnvVarError("USERPROFILE".to_string()))?
-                + &self.project_root.replace("%USERPROFILE%", "")
+            // On Windows, expand %USERPROFILE% only when present
+            if self.project_root.contains("%USERPROFILE%") {
+                let userprofile = std::env::var("USERPROFILE")
+                    .map_err(|_| RkitError::EnvVarError("USERPROFILE".to_string()))?;
+                self.project_root.replace("%USERPROFILE%", &userprofile)
+            } else {
+                self.project_root.clone()
+            }
         } else {
             // On Unix-like systems, expand ~
-            if self.project_root.starts_with("~/") {
+            if let Some(rest) = self.project_root.strip_prefix("~/") {
                 let home = dirs::home_dir().ok_or_else(|| {
                     RkitError::ConfigError("Could not find home directory".to_string())
                 })?;
-                home.join(&self.project_root[2..])
-                    .to_string_lossy()
-                    .to_string()
+                return Ok(home.join(rest));
             } else if self.project_root == "~" {
-                dirs::home_dir()
-                    .ok_or_else(|| {
-                        RkitError::ConfigError("Could not find home directory".to_string())
-                    })?
-                    .to_string_lossy()
-                    .to_string()
+                return dirs::home_dir().ok_or_else(|| {
+                    RkitError::ConfigError("Could not find home directory".to_string())
+                });
             } else {
                 self.project_root.clone()
             }
         };
         Ok(PathBuf::from(expanded))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_expand_project_root_absolute_unchanged() {
+        let path = if cfg!(windows) {
+            r"D:\projects"
+        } else {
+            "/tmp/rkit-projects"
+        };
+        let cfg = Config {
+            project_root: path.to_string(),
+            rview: None,
+        };
+        assert_eq!(cfg.expand_project_root().unwrap(), PathBuf::from(path));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn test_expand_project_root_tilde() {
+        let home = dirs::home_dir().unwrap();
+        let cfg = Config {
+            project_root: "~/projects".to_string(),
+            rview: None,
+        };
+        assert_eq!(cfg.expand_project_root().unwrap(), home.join("projects"));
+
+        let cfg_home = Config {
+            project_root: "~".to_string(),
+            rview: None,
+        };
+        assert_eq!(cfg_home.expand_project_root().unwrap(), home);
     }
 }

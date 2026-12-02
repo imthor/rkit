@@ -143,27 +143,37 @@ The default configuration includes:
 # Linux/macOS
 project_root: ~/projects
 rview:
-  - command: basename {REPO}
-    label: Repo
-  - command: git -C {REPO} -c color.ui=always rev-parse --abbrev-ref HEAD
-    label: Active Branch
-  - command: git -C {REPO} -c color.ui=always status
-    label: Status
-  - command: cat {REPO}/README.md
-    label: README
+  - label: Repo
+    program: basename
+    args: ["{REPO}"]
+  - label: Active Branch
+    program: git
+    args: ["-C", "{REPO}", "-c", "color.ui=always", "rev-parse", "--abbrev-ref", "HEAD"]
+  - label: Status
+    program: git
+    args: ["-C", "{REPO}", "-c", "color.ui=always", "status"]
+  - label: README
+    program: cat
+    args: ["{REPO}/README.md"]
 
 # Windows
 project_root: %USERPROFILE%\projects
 rview:
-  - command: powershell -Command "Split-Path -Leaf {REPO}"
-    label: Repo
-  - command: git -C {REPO} -c color.ui=always rev-parse --abbrev-ref HEAD
-    label: Active Branch
-  - command: git -C {REPO} -c color.ui=always status
-    label: Status
-  - command: type {REPO}\README.md
-    label: README
+  - label: Repo
+    program: powershell
+    args: ["-NoProfile", "-Command", "[System.IO.Path]::GetFileName($env:RKIT_REPO)"]
+  - label: Active Branch
+    program: git
+    args: ["-C", "{REPO}", "-c", "color.ui=always", "rev-parse", "--abbrev-ref", "HEAD"]
+  - label: Status
+    program: git
+    args: ["-C", "{REPO}", "-c", "color.ui=always", "status"]
+  - label: README
+    program: powershell
+    args: ["-NoProfile", "-Command", "Get-Content -Raw -LiteralPath (Join-Path $env:RKIT_REPO 'README.md')"]
 ```
+
+Legacy `command: ...` entries are still supported, but `program` plus `args` is preferred because paths with spaces and quoted arguments are handled reliably. Treat `rview` entries as trusted commands because rkit executes them locally.
 
 ## Usage
 
@@ -178,7 +188,7 @@ This will clone the repository to `~/projects/github.com/imthor/rkit` (or `%USER
 ### List repositories
 
 ```bash
-rkit ls [--full] [--max-depth <depth>] [--follow-links] [--same-file-system] [--threads <num>] [--max-repos <num>] [--no-stop-at-git]
+rkit ls [--full] [--max-depth <depth>] [--follow-links] [--same-file-system[=<bool>]] [--threads <num>] [--max-repos <num>] [--no-stop-at-git] [--no-cache]
 ```
 
 Lists all Git repositories found under the configured project root.
@@ -187,13 +197,14 @@ Options:
 - `--full`: Show absolute paths instead of relative paths
 - `--max-depth <depth>`: Maximum depth to search for repositories [default: 10]
 - `--follow-links`: Follow symbolic links [default: false]
-- `--same-file-system`: Stay on the same filesystem [default: true]
+- `--same-file-system[=<bool>]`: Stay on the same filesystem [default: true]
 - `--threads <num>`: Number of threads to use for searching [default: number of CPU cores]
 - `--max-repos <num>`: Maximum number of repositories to find [default: no limit]
 - `--no-stop-at-git`: Don't skip repositories that are inside other repositories [default: false]
+- `--no-cache`: Bypass the repository cache and perform a fresh scan [default: false]
 
 The command will:
-- Show directories as they are found, providing immediate feedback
+- Scan directories in parallel and output discovered repositories in sorted order
 - By default, skip repositories that are inside other repositories (e.g., if repo2 contains a .git directory, any repositories inside repo2 will be skipped)
 - When `--no-stop-at-git` is used, it will find all repositories regardless of their location in the directory tree
 - Cache repository information for faster subsequent lookups
@@ -232,9 +243,10 @@ RUST_LOG=trace cargo run -- ls
 ```
 
 The project uses structured logging with different verbosity levels:
-- `info`: Default level, shows basic operations
-- `debug`: Shows detailed operation information
-- `trace`: Shows all internal operations
+- `warn`: Default level, shows warnings and errors
+- `info` (`-v`): Shows basic operations
+- `debug` (`-vv`): Shows detailed operation information
+- `trace` (`-vvv`): Shows all internal operations
 
 ## License
 

@@ -1,37 +1,42 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
+use rkit::cache::{Cache, CacheConfig};
+use rkit::commands::ls::{WalkerConfig, list_repos_with_cache};
 use std::env;
+use std::hint::black_box;
+use std::io;
 use std::path::PathBuf;
+use tempfile::tempdir;
 
 fn bench_ls_command(c: &mut Criterion) {
-    // Check if the platform is Unix-like
-    #[cfg(not(any(
-        target_os = "linux",
-        target_os = "macos",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd"
-    )))]
-    {
-        eprintln!("Warning: This benchmark is designed for Unix-like systems. Behavior may be unexpected on this platform.");
-    }
-
-    // Allow the project root to be overridden by an environment variable
     let project_root = match env::var("RKIT_BENCH_ROOT") {
         Ok(path) => PathBuf::from(path),
-        Err(_) => {
-            // Fallback to HOME, or use a default if HOME is not set
-            match env::var("HOME") {
-                Ok(home) => PathBuf::from(home).join("projects"),
-                Err(_) => {
-                    eprintln!("Warning: HOME environment variable not set. Using default path '/tmp/rkit_bench'.");
-                    PathBuf::from("/tmp/rkit_bench")
-                }
-            }
-        }
+        Err(_) => match env::var("HOME") {
+            Ok(home) => PathBuf::from(home).join("projects"),
+            Err(_) => PathBuf::from("/tmp/rkit_bench"),
+        },
     };
 
-    c.bench_function("ls_command", |b| {
-        b.iter(|| rkit::commands::ls::list_repos(black_box(&project_root), black_box(false), None))
+    let cache_dir = tempdir().expect("create temp dir for benchmark cache");
+    let cache = Cache::with_config(CacheConfig {
+        cache_path: Some(cache_dir.path().join("cache.json")),
+        ..Default::default()
+    });
+    let config = WalkerConfig {
+        use_cache: false,
+        ..Default::default()
+    };
+
+    c.bench_function("ls_command_uncached", |b| {
+        b.iter(|| {
+            let mut sink = io::sink();
+            list_repos_with_cache(
+                black_box(&project_root),
+                black_box(false),
+                Some(config.clone()),
+                &cache,
+                &mut sink,
+            )
+        })
     });
 }
 

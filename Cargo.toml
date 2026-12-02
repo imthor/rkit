@@ -1,7 +1,8 @@
 [package]
 name = "rkit"
-version = "0.1.13"
-edition = "2021"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.88"
 description = "Rust CLI Toolkit for Git Repo Management"
 authors = ["Justin Thomas <admin@imthor.in>"]
 license = "MIT"
@@ -9,6 +10,14 @@ repository = "https://github.com/imthor/rkit"
 readme = "README.md"
 keywords = ["git", "cli", "repository", "management"]
 categories = ["command-line-utilities", "development-tools"]
+include = [
+    "Cargo.toml",
+    "README.md",
+    "LICENSE*",
+    "src/**",
+    "etc/**",
+    "benches/**",
+]
 
 [package.metadata]
 default_config_linux = "etc/default_config_linux.yaml"
@@ -18,16 +27,16 @@ default_config_windows = "etc/default_config_windows.yaml"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-serde_yml = "0.0.12"
-dirs = "5"
+serde_yml = "0.0.13"
+dirs = "7"
 ignore = "0.4"
 url = "2"
-thiserror = "1"
+thiserror = "2"
 log = "0.4"
-env_logger = "0.10"
+env_logger = "0.11"
 
 [dev-dependencies]
-criterion = "0.5"
+criterion = "0.8"
 tempfile = "3"
 
 [[bench]]

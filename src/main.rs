@@ -35,7 +35,13 @@ enum Commands {
         #[arg(long)]
         follow_links: bool,
         /// Stay on the same filesystem [default: true]
-        #[arg(long)]
+        #[arg(
+            long,
+            default_value_t = true,
+            default_missing_value = "true",
+            num_args = 0..=1,
+            action = clap::ArgAction::Set
+        )]
         same_file_system: bool,
         /// Number of threads to use for searching [default: number of CPU cores]
         #[arg(long)]
@@ -46,6 +52,9 @@ enum Commands {
         /// Don't skip repositories that are inside other repositories
         #[arg(long)]
         no_stop_at_git: bool,
+        /// Bypass the repository cache and perform a fresh scan
+        #[arg(long)]
+        no_cache: bool,
     },
     /// View repository information
     View {
@@ -71,12 +80,13 @@ fn main() -> RkitResult<()> {
         .format_target(false)
         .init();
 
-    // Get project root from config or use default
-    let project_root = config::Config::load_or_create()?.expand_project_root()?;
+    // Load config once and expand project root
+    let loaded_config = config::Config::load_or_create()?;
+    let project_root = loaded_config.expand_project_root()?;
 
     match args.command {
         Commands::Clone { url } => {
-            log::info!("Cloning repository: {}", url);
+            log::info!("Cloning repository: {url}");
             commands::clone::clone(&url, &project_root)
         }
         Commands::Ls {
@@ -87,9 +97,10 @@ fn main() -> RkitResult<()> {
             threads,
             max_repos,
             no_stop_at_git,
+            no_cache,
         } => {
             let config = WalkerConfig {
-                max_depth,
+                max_depth: max_depth.or(Some(commands::ls::DEFAULT_MAX_DEPTH)),
                 follow_links,
                 same_file_system,
                 threads: threads.unwrap_or_else(|| {
@@ -99,6 +110,7 @@ fn main() -> RkitResult<()> {
                 }),
                 max_repos,
                 stop_at_git: !no_stop_at_git,
+                use_cache: !no_cache,
             };
             commands::ls::list_repos(&project_root, full, Some(config))
         }
@@ -109,8 +121,49 @@ fn main() -> RkitResult<()> {
             } else {
                 project_root.join(path)
             };
-            let config = config::Config::load_or_create()?;
-            commands::view::view_repo(&repo_path, config.rview.as_deref())
+            commands::view::view_repo(&repo_path, loaded_config.rview.as_deref())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_ls_cli_defaults_and_flags() {
+        let cli = Cli::try_parse_from(["rkit", "ls"]).unwrap();
+        let Commands::Ls {
+            same_file_system,
+            no_cache,
+            ..
+        } = cli.command
+        else {
+            panic!("expected Ls subcommand");
+        };
+        assert!(same_file_system);
+        assert!(!no_cache);
+
+        let cli =
+            Cli::try_parse_from(["rkit", "ls", "--same-file-system=false", "--no-cache"]).unwrap();
+        let Commands::Ls {
+            same_file_system,
+            no_cache,
+            ..
+        } = cli.command
+        else {
+            panic!("expected Ls subcommand");
+        };
+        assert!(!same_file_system);
+        assert!(no_cache);
+
+        let cli = Cli::try_parse_from(["rkit", "ls", "--same-file-system"]).unwrap();
+        let Commands::Ls {
+            same_file_system, ..
+        } = cli.command
+        else {
+            panic!("expected Ls subcommand");
+        };
+        assert!(same_file_system);
     }
 }

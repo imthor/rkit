@@ -1,10 +1,32 @@
 project_root: %USERPROFILE%\projects
 rview:
-  - command: powershell -Command "Split-Path -Leaf {REPO}"
-    label: Repo
-  - command: git -C {REPO} -c color.ui=always rev-parse --abbrev-ref HEAD
-    label: Active Branch
-  - command: git -C {REPO} -c color.ui=always status
-    label: Status
-  - command: type {REPO}\README.md
-    label: README 
+  - label: Repo
+    program: powershell
+    args:
+      - "-NoProfile"
+      - "-Command"
+      - "[System.IO.Path]::GetFileName($env:RKIT_REPO)"
+  - label: Active Branch
+    program: git
+    args:
+      - "-C"
+      - "{REPO}"
+      - "-c"
+      - "color.ui=always"
+      - "rev-parse"
+      - "--abbrev-ref"
+      - "HEAD"
+  - label: Status
+    program: git
+    args:
+      - "-C"
+      - "{REPO}"
+      - "-c"
+      - "color.ui=always"
+      - "status"
+  - label: README
+    program: powershell
+    args:
+      - "-NoProfile"
+      - "-Command"
+      - "Get-Content -Raw -LiteralPath (Join-Path $env:RKIT_REPO 'README.md')"

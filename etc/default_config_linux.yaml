@@ -1,10 +1,28 @@
 project_root: ~/projects
 rview:
-  - command: basename {REPO}
-    label: Repo
-  - command: git -C {REPO} -c color.ui=always rev-parse --abbrev-ref HEAD
-    label: Active Branch
-  - command: git -C {REPO} -c color.ui=always status
-    label: Status
-  - command: cat {REPO}/README.md
-    label: README 
+  - label: Repo
+    program: basename
+    args:
+      - "{REPO}"
+  - label: Active Branch
+    program: git
+    args:
+      - "-C"
+      - "{REPO}"
+      - "-c"
+      - "color.ui=always"
+      - "rev-parse"
+      - "--abbrev-ref"
+      - "HEAD"
+  - label: Status
+    program: git
+    args:
+      - "-C"
+      - "{REPO}"
+      - "-c"
+      - "color.ui=always"
+      - "status"
+  - label: README
+    program: cat
+    args:
+      - "{REPO}/README.md"
