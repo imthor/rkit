@@ -176,12 +176,9 @@ impl Cache {
         // Try read lock first to avoid write contention
         {
             let state = self.state.read().ok()?;
-            if let Some(entry) = state.entries.get(path) {
-                if Self::validate_entry_at(entry, self.config.ttl_seconds, now) {
-                    return Some(entry.clone());
-                }
-            } else {
-                return None;
+            let entry = state.entries.get(path)?;
+            if Self::validate_entry_at(entry, self.config.ttl_seconds, now) {
+                return Some(entry.clone());
             }
         }
 
@@ -292,22 +289,17 @@ impl Cache {
         let now = get_current_time().ok()?;
         {
             let state = self.state.read().ok()?;
-            if let Some(scan) = state.scans.get(key) {
-                if Self::validate_scan_entry_at(scan, self.config.ttl_seconds, now)
-                    && scan.repos.iter().all(|path| {
-                        state
-                            .entries
-                            .get(path)
-                            .map(|entry| {
-                                Self::validate_entry_at(entry, self.config.ttl_seconds, now)
-                            })
-                            .unwrap_or(false)
-                    })
-                {
-                    return Some(scan.repos.clone());
-                }
-            } else {
-                return None;
+            let scan = state.scans.get(key)?;
+            if Self::validate_scan_entry_at(scan, self.config.ttl_seconds, now)
+                && scan.repos.iter().all(|path| {
+                    state
+                        .entries
+                        .get(path)
+                        .map(|entry| Self::validate_entry_at(entry, self.config.ttl_seconds, now))
+                        .unwrap_or(false)
+                })
+            {
+                return Some(scan.repos.clone());
             }
         }
 
