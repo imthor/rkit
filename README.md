@@ -7,6 +7,18 @@ A minimal, high-performance CLI suite written in Rust for organizing, scanning, 
 
 ## Installation
 
+### Prebuilt binary (recommended)
+
+Install a prebuilt binary directly into `~/.cargo/bin` without compiling from source using [`cargo-binstall`](https://github.com/cargo-bins/cargo-binstall):
+
+```bash
+cargo binstall rkit
+```
+
+You can also download prebuilt binaries directly from the [GitHub Releases](https://github.com/imthor/rkit/releases) page.
+
+### From source
+
 ```bash
 cargo install rkit
 ```

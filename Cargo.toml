@@ -1,6 +1,6 @@
 [package]
 name = "rkit"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Rust CLI Toolkit for Git Repo Management"
@@ -22,6 +22,14 @@ include = [
 [package.metadata]
 default_config_linux = "etc/default_config_linux.yaml"
 default_config_windows = "etc/default_config_windows.yaml"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
